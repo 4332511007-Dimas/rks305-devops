@@ -1,0 +1,47 @@
+# Workflow CI Sentra (JS-DVO-09).
+# Logika pemeriksaan tidak ditulis ulang di sini; workflow hanya memanggil
+# ci.sh, jadi laptop dan server menjalankan skrip yang sama persis.
+name: CI Sentra
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Hak minimum: token pipeline hanya boleh membaca isi repository.
+permissions:
+  contents: read
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Ambil kode dari repository
+        uses: actions/checkout@v7
+
+      - name: Siapkan Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Pastikan shellcheck tersedia
+        run: |
+          command -v shellcheck >/dev/null \
+            || { sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck; }
+
+      - name: Jalankan stage lint dan test
+        run: ./ci.sh lint test
+
+  build-smoke:
+    # Stage mahal baru jalan setelah stage murah lulus (fail fast).
+    needs: lint-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Ambil kode dari repository
+        uses: actions/checkout@v7
+
+      - name: Jalankan stage build dan smoke
+        run: ./ci.sh build smoke
